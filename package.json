@@ -1,0 +1,29 @@
+{
+  "name": "gameforge-qa",
+  "version": "1.0.0",
+  "description": "Zero-dependency AI QA, self-healing feedback loop, and dual-platform static release pipeline for HTML5 games.",
+  "type": "module",
+  "bin": {
+    "gameforge": "./bin/gameforge.mjs"
+  },
+  "scripts": {
+    "start": "node ./bin/gameforge.mjs ui",
+    "demo": "node ./bin/gameforge.mjs loop ./examples/buggy-arena --sandbox --pack",
+    "workflow": "node ./bin/gameforge.mjs workflow ./examples/buggy-arena --preset full-self-heal",
+    "test": "node ./tests/run_tests.mjs",
+    "export-site": "node ./bin/gameforge.mjs export-site"
+  },
+  "keywords": [
+    "html5-game",
+    "ai-agent",
+    "qa-automation",
+    "self-healing",
+    "cdp",
+    "modelscope",
+    "github-pages"
+  ],
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

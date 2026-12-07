@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>GameForge QA · 4 步傻瓜式 AI 游戏体检与自修复工作台</title>
+  <style>
+    :root {
+      --bg: #0b0911;
+      --panel: #15111e;
+      --panel2: #1d182b;
+      --border: rgba(235, 179, 75, 0.28);
+      --gold: #ebb34b;
+      --cyan: #48c9b0;
+      --red: #e05246;
+      --green: #34d399;
+      --amber: #f59e0b;
+      --text: #f4ecdc;
+      --mut: #b2a9c4;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at 15% 0%, #261933 0%, var(--bg) 56%);
+      color: var(--text);
+      font-family: "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+      line-height: 1.55;
+    }
+    .wrap { max-width: 1240px; margin: 0 auto; padding: 16px 18px 40px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 14px 18px; border: 1px solid var(--border); border-radius: 10px;
+      background: linear-gradient(135deg, rgba(31,25,46,0.96), rgba(16,12,24,0.96));
+      margin-bottom: 14px;
+    }
+    .brand h1 { margin: 0 0 3px; font-size: 20px; color: var(--gold); }
+    .brand p { margin: 0; font-size: 13px; color: var(--mut); }
+    .mode-pill {
+      padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      border: 1px solid var(--cyan); color: var(--cyan); background: rgba(72,201,176,0.12);
+    }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .tab-btn {
+      padding: 8px 15px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12);
+      background: var(--panel); color: var(--mut); font-weight: 700; cursor: pointer; font-size: 13px;
+      transition: all 0.15s ease;
+    }
+    .tab-btn.active { border-color: var(--gold); color: var(--gold); background: rgba(235,179,75,0.14); }
+    .card {
+      background: var(--panel); border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 10px; padding: 15px 17px; margin-bottom: 14px;
+    }
+    .card h2 { margin: 0 0 10px; font-size: 15.5px; color: var(--gold); }
+    .btn {
+      padding: 7px 14px; border-radius: 7px; border: 1px solid var(--gold);
+      background: rgba(235,179,75,0.15); color: var(--gold); font-weight: 700; cursor: pointer; font-size: 12.5px;
+      transition: all 0.15s ease;
+    }
+    .btn:hover:not(:disabled) { background: rgba(235,179,75,0.26); }
+    .btn.primary { background: var(--gold); color: #151019; }
+    .btn.primary:hover:not(:disabled) { background: #f5c66c; }
+    .btn.cyan { border-color: var(--cyan); color: var(--cyan); background: rgba(72,201,176,0.12); }
+    .btn.ghost { border-color: rgba(255,255,255,0.18); color: var(--text); background: rgba(255,255,255,0.04); }
+    .btn:disabled { opacity: 0.48; cursor: not-allowed; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .hidden { display: none !important; }
+    label { display: block; font-size: 12px; color: var(--mut); margin-bottom: 4px; }
+    input[type="text"], input[type="password"], select, textarea {
+      width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.14);
+      background: #0d0b14; color: var(--text); font-family: inherit; font-size: 12.5px; margin-bottom: 8px;
+    }
+    textarea { min-height: 150px; font-family: Consolas, monospace; font-size: 12px; }
+
+    /* Simplified Studio Header & Toolbar */
+    .wf-toolbar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+      padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,0.08); margin-bottom: 12px;
+    }
+    .preset-group { display: flex; flex-wrap: wrap; gap: 7px; }
+    .preset-btn {
+      padding: 7px 13px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.14);
+      background: var(--panel2); color: var(--mut); font-size: 12.5px; font-weight: 700; cursor: pointer;
+    }
+    .preset-btn.active { border-color: var(--cyan); color: var(--cyan); background: rgba(72,201,176,0.14); }
+    .wf-target-row {
+      display: grid; grid-template-columns: 1.2fr 1.5fr; gap: 12px; align-items: center; margin-bottom: 10px;
+    }
+    @media (max-width: 800px) { .wf-target-row { grid-template-columns: 1fr; } }
+    details.adv-box {
+      background: rgba(255,255,255,0.025); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; font-size: 12.5px;
+    }
+    details.adv-box summary { cursor: pointer; color: var(--mut); font-weight: 700; user-select: none; }
+    details.adv-box[open] summary { margin-bottom: 10px; color: var(--gold); }
+
+    .wf-hint {
+      font-size: 12.5px; color: var(--cyan); background: rgba(72,201,176,0.08);
+      border: 1px solid rgba(72,201,176,0.22); border-radius: 7px; padding: 7px 12px; margin-bottom: 12px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+    }
+
+    /* Single-Row 4-Step Visual Canvas */
+    #wf-canvas {
+      position: relative;
+      padding: 48px 18px 20px;
+      border-radius: 10px;
+      border: 1px solid rgba(235, 179, 75, 0.22);
+      background:
+        radial-gradient(circle at 50% 45%, rgba(72,201,176,0.05), transparent 68%),
+        linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px),
+        #0c0914;
+      background-size: 100% 100%, 24px 24px, 24px 24px, 100% 100%;
+      overflow-x: auto;
+    }
+    #wf-svg {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 1;
+    }
+    .wf-grid {
+      position: relative; z-index: 2;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 28px;
+      min-width: 780px;
+    }
+    .wf-node {
+      min-width: 0;
+      overflow-wrap: anywhere;
+      background: linear-gradient(160deg, rgba(32,26,48,0.97), rgba(20,16,30,0.97));
+      border: 1.5px solid rgba(255,255,255,0.15);
+      border-radius: 10px;
+      padding: 12px 13px;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease;
+      min-height: 138px;
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .wf-node:hover { transform: translateY(-2px); border-color: rgba(235,179,75,0.6); }
+    .wf-node.selected {
+      box-shadow: 0 0 0 2px rgba(235,179,75,0.65), 0 8px 22px rgba(0,0,0,0.45);
+      border-color: var(--gold);
+    }
+    .wf-node.status-running {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 2px rgba(72,201,176,0.45), 0 0 18px rgba(72,201,176,0.3);
+      animation: wfPulse 1.1s infinite ease-in-out;
+    }
+    .wf-node.status-passed { border-color: rgba(52,211,153,0.8); }
+    .wf-node.status-warn { border-color: rgba(245,158,11,0.85); }
+    .wf-node.status-failed { border-color: rgba(224,82,70,0.85); }
+    .wf-node.status-disabled, .wf-node.status-skipped {
+      opacity: 0.48;
+      border-style: dashed;
+      border-color: rgba(255,255,255,0.2);
+    }
+    @keyframes wfPulse {
+      0%, 100% { box-shadow: 0 0 0 2px rgba(72,201,176,0.45), 0 0 16px rgba(72,201,176,0.22); }
+      50% { box-shadow: 0 0 0 4px rgba(72,201,176,0.65), 0 0 24px rgba(72,201,176,0.42); }
+    }
+    .wf-node-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 6px; }
+    .wf-stage { font-size: 11px; color: var(--gold); font-weight: 700; }
+    .wf-toggle { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--mut); cursor: pointer; }
+    .wf-toggle input { width: auto; margin: 0; accent-color: var(--cyan); cursor: pointer; }
+    .wf-title { font-size: 15px; font-weight: 800; color: var(--text); margin-bottom: 2px; }
+    .wf-sub { font-size: 11.5px; color: var(--cyan); margin-bottom: 6px; }
+    .wf-summary { font-size: 12px; color: var(--mut); min-height: 36px; }
+    .wf-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 11px; }
+    .lamp {
+      display: inline-flex; align-items: center; gap: 5px; font-weight: 700;
+      padding: 2px 8px; border-radius: 999px; font-size: 11px;
+    }
+    .lamp::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .lamp-pending { color: var(--mut); background: rgba(255,255,255,0.06); }
+    .lamp-running { color: var(--cyan); background: rgba(72,201,176,0.18); }
+    .lamp-passed { color: var(--green); background: rgba(52,211,153,0.16); }
+    .lamp-warn { color: var(--amber); background: rgba(245,158,11,0.16); }
+    .lamp-failed { color: var(--red); background: rgba(224,82,70,0.18); }
+    .lamp-skipped, .lamp-disabled { color: #9187a6; background: rgba(255,255,255,0.05); }
+
+    /* SVG edge styles */
+    .edge-path { fill: none; stroke: rgba(167,157,184,0.42); stroke-width: 2.2; transition: stroke 0.2s ease, opacity 0.2s ease; }
+    .edge-path.edge-fix { stroke: rgba(245,158,11,0.7); }
+    .edge-path.edge-pass { stroke: rgba(52,211,153,0.62); }
+    .edge-path.edge-active { stroke: var(--cyan); stroke-width: 2.8; stroke-dasharray: 7 5; animation: edgeDash 0.8s linear infinite; }
+    .edge-path.edge-done { stroke: var(--green); stroke-width: 2.4; }
+    .edge-path.edge-dim { opacity: 0.22; stroke-dasharray: 4 4; }
+    @keyframes edgeDash { to { stroke-dashoffset: -24; } }
+
+    /* Inspector + Trace/Glossary Split */
+    .wf-split { display: grid; grid-template-columns: 1.3fr 1fr; gap: 14px; margin-top: 14px; }
+    @media (max-width: 900px) { .wf-split { grid-template-columns: 1fr; } }
+    .why-box {
+      padding: 10px 12px; border-radius: 8px; background: rgba(235,179,75,0.08);
+      border: 1px solid rgba(235,179,75,0.28); font-size: 12.5px; color: #f6e7c8; margin-bottom: 10px;
+    }
+    .sub-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+    .sub-tab-btn {
+      padding: 5px 11px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.14);
+      background: var(--panel2); color: var(--mut); font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .sub-tab-btn.active { border-color: var(--cyan); color: var(--cyan); background: rgba(72,201,176,0.14); }
+    .trace-list { max-height: 410px; overflow-y: auto; list-style: none; padding: 0; margin: 0; }
+    .trace-item {
+      padding: 8px 10px; margin-bottom: 6px; border-radius: 7px; cursor: pointer;
+      background: var(--panel2); border: 1px solid rgba(255,255,255,0.07);
+      font-size: 12px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+    }
+    .trace-item:hover { border-color: rgba(235,179,75,0.45); }
+    .trace-item .t-ms { color: var(--mut); font-family: Consolas, monospace; font-size: 11px; white-space: nowrap; }
+
+    .gloss-card {
+      padding: 9px 11px; margin-bottom: 8px; border-radius: 7px;
+      background: var(--panel2); border: 1px solid rgba(255,255,255,0.08); font-size: 12px;
+    }
+    .gloss-card .g-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 4px; }
+    .gloss-card .g-title { font-weight: 700; color: var(--gold); font-size: 13px; }
+    .gloss-card .g-code { font-family: Consolas, monospace; font-size: 10.5px; color: var(--mut); }
+
+    /* Common report cards */
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 720px) { .grid-2 { grid-template-columns: 1fr; } }
+    .stat-box { background: var(--panel2); border: 1px solid rgba(255,255,255,0.07); border-radius: 8px; padding: 11px 13px; }
+    .stat-box .k { font-size: 11.5px; color: var(--mut); }
+    .stat-box .v { font-size: 21px; font-weight: 800; margin-top: 3px; }
+    .v.ok { color: var(--green); }
+    .v.bad { color: var(--red); }
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 10.5px; font-weight: 700; margin-right: 6px; }
+    .sev-critical { background: rgba(224,82,70,0.2); color: #ff8a80; border: 1px solid rgba(224,82,70,0.45); }
+    .sev-high { background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid rgba(245,158,11,0.4); }
+    .sev-low, .sev-medium { background: rgba(72,201,176,0.15); color: var(--cyan); border: 1px solid rgba(72,201,176,0.35); }
+    ul.issue-list { list-style: none; padding: 0; margin: 8px 0 0; }
+    ul.issue-list li {
+      padding: 8px 10px; margin-bottom: 7px; border-radius: 6px;
+      background: rgba(12,10,18,0.7); border: 1px solid rgba(255,255,255,0.07); font-size: 12.5px;
+    }
+    .shot-frame {
+      background: #09070e; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 8px; text-align: center;
+    }
+    .shot-frame img { max-width: 100%; max-height: 240px; border-radius: 4px; object-fit: contain; display: block; margin: 0 auto; }
+    .shot-frame .cap { margin-top: 5px; font-size: 11.5px; color: var(--mut); }
+    pre.cmd {
+      background: #09070e; border: 1px solid rgba(255,255,255,0.1); border-radius: 6px;
+      padding: 10px 12px; overflow-x: auto; font-size: 12px; color: var(--cyan);
+    }
+
+    /* Offline micro-pipeline strip */
+    .off-pipe { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
+    @media (max-width: 720px) { .off-pipe { grid-template-columns: repeat(2, 1fr); } }
+    .off-step {
+      padding: 8px 10px; border-radius: 7px; background: var(--panel2);
+      border: 1px solid rgba(255,255,255,0.1); font-size: 12px; color: var(--mut); text-align: center; font-weight: 700;
+    }
+    .off-step.done { border-color: var(--green); color: var(--green); background: rgba(52,211,153,0.1); }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <h1>GameForge QA · 4 步极简 AI 游戏体检与自修复工作台</h1>
+      <p>① 全科体检 → ② 自动修 Bug → ③ 复查确认修好没 → ④ 打包上架并试跑（每一步都用大白话写清含义）</p>
+    </div>
+    <span id="mode-badge" class="mode-pill">正在检测运行环境…</span>
+  </header>
+
+  <nav class="tabs" aria-label="功能视图">
+    <button class="tab-btn active" data-tab="studio">4 步极简工作台</button>
+    <button class="tab-btn" data-tab="compare">修复前后对比图</button>
+    <button class="tab-btn" data-tab="offline">网页直接测代码</button>
+    <button class="tab-btn" data-tab="cli">命令行与 AI 技能</button>
+  </nav>
+
+  <!-- Tab 1: Simplified 4-Step Studio -->
+  <section id="pane-studio" class="pane">
+    <div class="card">
+      <div class="wf-toolbar">
+        <div class="preset-group" id="wf-presets"></div>
+        <div class="row">
+          <button class="btn primary" id="btn-wf-run" type="button">▶ 一键运行</button>
+          <button class="btn cyan" id="btn-wf-step" type="button">⏭ 一步步看</button>
+          <button class="btn ghost" id="btn-wf-speed" type="button">⚡ 1x 速</button>
+          <button class="btn ghost" id="btn-wf-reset" type="button">↺ 重置</button>
+        </div>
+      </div>
+
+      <!-- Target selection -->
+      <div id="wf-static-controls" class="wf-target-row hidden">
+        <div>
+          <label for="wf-static-target">选一个示范游戏看完整过程（在线体验模式）</label>
+          <select id="wf-static-target">
+            <option value="arena">示范一：带 15 个坑的靶场游戏（体验自动修到 0 问题）</option>
+            <option value="tower">示范二：《这个怪楼有点高 · 最终版》（体验 0 问题直接通过）</option>
+          </select>
+        </div>
+        <div>
+          <label>当前模式干什么</label>
+          <div id="wf-preset-desc" style="font-size:12.5px;color:var(--mut);padding:4px 0"></div>
+        </div>
+      </div>
+
+      <div id="wf-live-controls" class="wf-target-row hidden">
+        <div>
+          <label for="live-preset">快捷选择本地游戏项目</label>
+          <select id="live-preset"></select>
+        </div>
+        <div>
+          <label>当前模式干什么</label>
+          <div id="wf-preset-desc-live" style="font-size:12.5px;color:var(--mut);padding:4px 0"></div>
+        </div>
+      </div>
+
+      <details class="adv-box">
+        <summary>⚙ 高级设置（自定义游戏文件夹 / 原码保护开关 / 云端密钥 / 导出编排配置）</summary>
+        <div class="grid-3">
+          <div id="adv-live-dir-wrap" class="hidden">
+            <label for="live-dir">自定义游戏目录绝对路径</label>
+            <input id="live-dir" type="text">
+          </div>
+          <div id="adv-live-key-wrap" class="hidden">
+            <label for="live-key">可选：魔搭 API Token（留空用本地引擎，0 延迟）</label>
+            <input id="live-key" type="password" placeholder="ms-... 或 sk-...">
+          </div>
+          <div style="display:flex;align-items:center;gap:14px">
+            <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;color:var(--text)">
+              <input id="wf-sandbox" type="checkbox" checked style="width:auto;margin:0;accent-color:var(--cyan)">
+              在沙箱副本里修（绝不破坏原目录）
+            </label>
+          </div>
+          <div style="display:flex;align-items:center">
+            <button class="btn" id="btn-wf-export" type="button">⬇ 导出当前流程 JSON</button>
+          </div>
+        </div>
+      </details>
+
+      <div class="wf-hint">
+        <span id="wf-banner-text">全流程已简化为 4 步。点「▶ 一键运行」看进度，点下方任意卡片立刻明白「它查了什么、为什么查、怎么修」。</span>
+        <span id="wf-progress-badge" style="font-weight:700;color:var(--gold)">就绪</span>
+      </div>
+
+      <div id="wf-canvas">
+        <svg id="wf-svg" aria-hidden="true"></svg>
+        <div class="wf-grid" id="wf-grid"></div>
+      </div>
+    </div>
+
+    <div class="wf-split">
+      <div class="card">
+        <h2>这一步做了什么 &amp; 白话解读（点上方任意步骤卡片切换）</h2>
+        <div id="wf-inspector"></div>
+      </div>
+      <div class="card">
+        <div class="sub-tabs">
+          <button class="sub-tab-btn active" data-right-tab="trace" type="button">📋 实时进度日志</button>
+          <button class="sub-tab-btn" data-right-tab="glossary" type="button">💡 6 项检验白话词典（一点就懂）</button>
+        </div>
+        <div id="right-pane-trace">
+          <ul class="trace-list" id="wf-trace"></ul>
+        </div>
+        <div id="right-pane-glossary" class="hidden">
+          <div id="wf-glossary" style="max-height:410px;overflow-y:auto"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tab 2: Comparison -->
+  <section id="pane-compare" class="pane hidden"></section>
+
+  <!-- Tab 3: Browser Offline Analyzer -->
+  <section id="pane-offline" class="pane hidden">
+    <div class="card">
+      <h2>网页直接测代码（不用装软件，粘贴 HTML / JS 就能查 4 类常见低级坑）</h2>
+      <div class="off-pipe" id="off-pipe">
+        <div class="off-step" data-off-step="load">① 放入代码片段</div>
+        <div class="off-step" data-off-step="scan">② 检查密钥与版本</div>
+        <div class="off-step" data-off-step="patch">③ 自动生成安全补丁</div>
+        <div class="off-step" data-off-step="ready">④ 下载改好的代码</div>
+      </div>
+      <div class="row" style="margin-bottom:10px">
+        <button class="btn cyan" id="btn-load-sample" type="button">载入有坑示例</button>
+        <button class="btn primary" id="btn-run-offline" type="button">开始体检并生成修复代码</button>
+        <button class="btn" id="btn-dl-fixed" type="button">下载修复后代码</button>
+        <button class="btn" id="btn-dl-ms" type="button">下载魔搭配置文件</button>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label for="off-input">待检查的源码</label>
+          <textarea id="off-input"></textarea>
+        </div>
+        <div>
+          <label for="off-output">帮你改好的安全版本</label>
+          <textarea id="off-output" readonly></textarea>
+        </div>
+      </div>
+      <div id="off-report"></div>
+    </div>
+  </section>
+
+  <!-- Tab 4: CLI & Skill -->
+  <section id="pane-cli" class="pane hidden">
+    <div class="card">
+      <h2>命令行极速复现与 AI 助手技能（零依赖 · Node.js 20+ 即可）</h2>
+      <pre class="cmd"># 1) 启动你现在看到的这个可视化界面（推荐）
+npm start
+
+# 2) 用一条命令体验「4 步全自动：体检 → 修Bug → 复查 → 打包试跑」
+npm run workflow
+
+# 3) 对你自己做的游戏目录跑完整 4 步流水线（安全沙箱保护原代码）
+node ./bin/gameforge.mjs workflow "D:\你的游戏目录" --preset full-self-heal
+
+# 4) 只查不改，给现有游戏出体检报告和 3 张真机截图
+node ./bin/gameforge.mjs workflow "D:\你的游戏目录" --preset audit-only</pre>
+      <p style="font-size:13px;color:var(--mut)">内置通用 Agent Skill（<code>skills/gameforge-qa/SKILL.md</code>），装入你的 AI 编程工具后，AI 每次写完游戏代码都会自动跑完这 4 步才会向你交工。</p>
+    </div>
+  </section>
+</div>
+
+<!-- GAMEFORGE_DEMO_DATA_SLOT -->
+<script>
+(function () {
+  const staticData = window.__GAMEFORGE_STATIC_DATA__ || null;
+  const badge = document.getElementById('mode-badge');
+
+  function esc(s) {
+    return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  const DEFAULT_GLOSSARY = {
+    MISSING_ASSET_404: {
+      code: 'MISSING_ASSET_404',
+      title: '图片或文件找不到（破图 / 缺资源）',
+      meaning: '游戏试图读取某张图、音效或脚本文件，但文件路径不对或文件不存在（HTTP 404）。',
+      impact: '玩家界面会裂图、没声音，关键脚本缺失时整页直接白屏玩不了。',
+      howFixed: '自动在文件夹里匹配名称最接近的真实文件，把引用路径纠偏改对。',
+    },
+    RUNTIME_EXCEPTION: {
+      code: 'RUNTIME_EXCEPTION',
+      title: '代码运行报错崩溃',
+      meaning: '游戏跑起来时代码读到了不存在的属性（比如未初始化的配置字段），触发运行时异常。',
+      impact: '游戏会突然卡住、按钮没反应或敌人不动。',
+      howFixed: '精准定位报错那一行，自动补上 ?. 可选链与安全默认值保护。',
+    },
+    BLANK_CANVAS: {
+      code: 'BLANK_CANVAS',
+      title: '游戏画面空白 / 黑屏',
+      meaning: '网页打开了，但真正绘制游戏的画布（Canvas）全空、一帧都没画出来。',
+      impact: '玩家进游戏只能看见一块纯色空板，完全无法游玩。',
+      howFixed: '通常是报错或脚本缺文件连带导致的，修好前面报错后画面立即恢复渲染。',
+    },
+    MOBILE_UI_OVERLAP: {
+      code: 'MOBILE_UI_OVERLAP',
+      title: '手机上按钮重叠或跑出屏幕',
+      meaning: '电脑上看着正常，但换到手机竖屏或横屏后，按钮叠在一起或被挤出屏幕外点不到。',
+      impact: '手机玩家没法正常点技能或操作按钮。',
+      howFixed: '自动追加移动端自适应防重叠 CSS，让画布按屏缩放、按钮居中并排。',
+    },
+    SECRET_OR_LOCAL_LEAK: {
+      code: 'SECRET_OR_LOCAL_LEAK',
+      title: '私密密钥或本机测试网址泄露',
+      meaning: '源码里留着付费 API Key 或写死了自己电脑才通的 127.0.0.1 / localhost 地址。',
+      impact: '开源后会盗刷密钥额度，发布后别人打开会连不上服务器。',
+      howFixed: '自动改为浏览器 localStorage 运行时读取，并移除写死的本地调试网址。',
+    },
+    UNVERSIONED_ASSETS: {
+      code: 'UNVERSIONED_ASSETS',
+      title: '缺少版本号导致旧缓存不更新',
+      meaning: 'index.html 引用本地 JS/CSS 文件后面没带 ?v=版本号 尾巴。',
+      impact: '以后发新版时，老玩家浏览器还缓存着旧代码，新玩法可能看不见。',
+      howFixed: '自动在本地脚本与样式引用末尾补上 ?v=版本号。',
+    },
+  };
+
+  const DEFAULT_NODES = [
+    { id: 'inspect', order: 1, name: '① 游戏全科体检', sub: '电脑+手机模拟试玩 + 代码安全检查', stage: '第一步 · 检查', optional: false, why: '自动用真实浏览器在电脑与手机尺寸下试玩一遍，再扫一遍密钥和版本号，把问题全找出来。', desc: '检查代码安全并启动无头浏览器实测 404、崩溃、黑屏和手机 UI 重叠。' },
+    { id: 'fix', order: 2, name: '② 自动修 Bug', sub: '先存档备份，再自动修补问题', stage: '第二步 · 修复', optional: true, why: '先克隆沙箱副本并做快照备份，保证原工程绝对安全，再自动打补丁。', desc: '针对断链、空值崩溃、手机按钮错位与密钥风险自动生成修补。' },
+    { id: 'verify', order: 3, name: '③ 复查确认修好没', sub: '重玩一遍核实，修坏自动撤回', stage: '第三步 · 验收', optional: true, why: '改完不能只靠猜，必须再实测一遍确认问题数量真降了；若变差立刻用快照撤回。', desc: '重跑三端浏览器检测验证是否收敛，未收敛则自动回滚保护。' },
+    { id: 'pack', order: 4, name: '④ 打包上架并试跑', sub: '清理杂文件出双端包并试运行', stage: '第四步 · 发布', optional: true, why: '剔除截图和备份垃圾，生成魔搭与 GitHub 双端 ZIP 包，再起临时服务器试跑验明 0 报错。', desc: '生成纯正斜杠 UTF-8 双端压缩包并完成独立静态站冒烟测试。' },
+  ];
+
+  const DEFAULT_EDGES = [
+    { id: 'e1', from: 'inspect', to: 'fix', kind: 'branch-fix', label: '' },
+    { id: 'e2', from: 'fix', to: 'verify', kind: 'main', label: '' },
+    { id: 'e3', from: 'verify', to: 'pack', kind: 'main', label: '' },
+    { id: 'e4', from: 'inspect', to: 'pack', kind: 'branch-pass', label: '0 问题 · 直接打包' },
+  ];
+
+  const DEFAULT_PRESETS = [
+    { id: 'full-self-heal', name: '一键全自动（体检→修Bug→复查→打包）', description: '最省心：先备份试玩找 Bug，再自动修并复查确认 0 问题，最后打好双平台发布包并试跑。', sandbox: true, quickStaticOnly: false, enabledNodes: ['inspect', 'fix', 'verify', 'pack'] },
+    { id: 'audit-only', name: '只做体检（绝不改代码）', description: '只读检查：在电脑和手机界面模拟试玩一圈给出截图和问题清单，源码一个字都不动。', sandbox: false, quickStaticOnly: false, enabledNodes: ['inspect'] },
+    { id: 'release-pack', name: '快速安全检查并打包', description: '适合已经确认没大毛病的成品：扫一遍密钥和版本号后，直接清理杂文件出双端包。', sandbox: false, quickStaticOnly: true, enabledNodes: ['inspect', 'pack'] },
+  ];
+
+  const LAMP_LABEL = {
+    pending: '待命',
+    running: '进行中',
+    passed: '已通过',
+    warn: '查出问题',
+    failed: '已撤回/失败',
+    skipped: '已跳过',
+    disabled: '已关闭',
+  };
+
+  const state = {
+    mode: 'static',
+    nodes: DEFAULT_NODES,
+    edges: DEFAULT_EDGES,
+    presets: DEFAULT_PRESETS,
+    glossary: DEFAULT_GLOSSARY,
+    presetId: 'full-self-heal',
+    enabledSet: new Set(['inspect', 'fix', 'verify', 'pack']),
+    selectedNodeId: 'inspect',
+    nodeStates: {},
+    trace: [],
+    staticTargetKey: 'arena',
+    liveRunning: false,
+    playbackTimer: null,
+    playbackIdx: 0,
+    playbackQueue: [],
+    speed: 1,
+    activeEdgeIds: new Set(),
+    doneEdgeIds: new Set(),
+  };
+
+  function getGlossaryItem(code) {
+    return state.glossary[code] || DEFAULT_GLOSSARY[code] || { code, title: code, meaning: '', impact: '', howFixed: '' };
+  }
+
+  function renderGlossary() {
+    const box = document.getElementById('wf-glossary');
+    const items = Object.values(state.glossary);
+    box.innerHTML = items.map(g => `
+      <div class="gloss-card">
+        <div class="g-head">
+          <span class="g-title">${esc(g.title)}</span>
+          <span class="g-code">${esc(g.code)}</span>
+        </div>
+        <div style="color:var(--text);margin-bottom:3px"><strong>什么意思：</strong>${esc(g.meaning)}</div>
+        <div style="color:var(--mut);margin-bottom:3px"><strong>不修会怎样：</strong>${esc(g.impact)}</div>
+        <div style="color:var(--green)"><strong>工具怎么帮修：</strong>${esc(g.howFixed)}</div>
+      </div>
+    `).join('');
+  }
+
+  function resetStatesToPreset(keepStaticSummary = false) {
+    if (state.playbackTimer) { clearTimeout(state.playbackTimer); state.playbackTimer = null; }
+    state.playbackIdx = 0;
+    state.playbackQueue = [];
+    state.trace = [];
+    state.activeEdgeIds.clear();
+    state.doneEdgeIds.clear();
+    for (const n of state.nodes) {
+      const en = state.enabledSet.has(n.id);
+      state.nodeStates[n.id] = {
+        id: n.id,
+        status: en ? 'pending' : 'disabled',
+        summary: en ? '等待运行' : '当前模式已关闭此步骤',
+        detail: '',
+        metrics: null,
+        artifacts: null,
+        updatedAtMs: 0,
+      };
+    }
+    if (keepStaticSummary && state.mode === 'static' && staticData?.workflowRuns) {
+      const run = staticData.workflowRuns[state.staticTargetKey];
+      if (run) {
+        for (const n of state.nodes) {
+          if (!state.enabledSet.has(n.id)) continue;
+          const st = run.nodeStates?.[n.id];
+          if (st) state.nodeStates[n.id] = JSON.parse(JSON.stringify(st));
+        }
+        state.trace = (run.trace || []).filter(ev => state.enabledSet.has(ev.nodeId) || ev.status === 'skipped');
+        recomputeEdgesFromStates();
+        document.getElementById('wf-progress-badge').textContent = '已载入实测结果（点「▶ 一键运行」可重放动画）';
+        return;
+      }
+    }
+    document.getElementById('wf-progress-badge').textContent = '就绪 · 点「▶ 一键运行」开始';
+  }
+
+  function recomputeEdgesFromStates() {
+    state.activeEdgeIds.clear();
+    state.doneEdgeIds.clear();
+    const ns = state.nodeStates;
+    const ran = id => ns[id] && !['pending', 'disabled', 'skipped'].includes(ns[id].status);
+    if (ns.inspect?.status === 'warn' && ran('fix')) state.doneEdgeIds.add('e1');
+    if (ran('fix') && ran('verify')) state.doneEdgeIds.add('e2');
+    if (ran('verify') && ran('pack')) state.doneEdgeIds.add('e3');
+    if (ns.inspect?.status === 'passed' && ran('pack')) state.doneEdgeIds.add('e4');
+    for (const e of state.edges) {
+      if (ns[e.to]?.status === 'running') state.activeEdgeIds.add(e.id);
+    }
+  }
+
+  function applyTraceEvent(ev) {
+    if (!ev || !ev.nodeId) return;
+    if (!state.enabledSet.has(ev.nodeId) && ev.status !== 'skipped') return;
+    state.nodeStates[ev.nodeId] = {
+      id: ev.nodeId,
+      status: ev.status,
+      summary: ev.title || '',
+      detail: ev.detail || '',
+      metrics: ev.metrics || null,
+      artifacts: ev.artifacts || null,
+      updatedAtMs: ev.elapsedMs ?? 0,
+    };
+    state.trace.push(ev);
+    state.selectedNodeId = ev.nodeId;
+    recomputeEdgesFromStates();
+    renderStudioAll();
+  }
+
+  function renderPresetButtons() {
+    const box = document.getElementById('wf-presets');
+    box.innerHTML = state.presets.map(p =>
+      `<button class="preset-btn ${p.id === state.presetId ? 'active' : ''}" data-preset="${esc(p.id)}" type="button">${esc(p.name)}</button>`
+    ).join('');
+    for (const btn of box.querySelectorAll('.preset-btn')) {
+      btn.addEventListener('click', () => selectPreset(btn.dataset.preset));
+    }
+    const cur = state.presets.find(p => p.id === state.presetId);
+    const d1 = document.getElementById('wf-preset-desc');
+    const d2 = document.getElementById('wf-preset-desc-live');
+    if (d1 && cur) d1.textContent = cur.description || '';
+    if (d2 && cur) d2.textContent = cur.description || '';
+  }
+
+  function selectPreset(presetId, loadStaticIfReady = false) {
+    const p = state.presets.find(x => x.id === presetId) || state.presets[0];
+    state.presetId = p.id;
+    state.enabledSet = new Set(p.enabledNodes || []);
+    state.enabledSet.add('inspect');
+    const sb = document.getElementById('wf-sandbox');
+    if (sb) sb.checked = p.sandbox !== false;
+    resetStatesToPreset(loadStaticIfReady);
+    renderPresetButtons();
+    renderStudioAll();
+  }
+
+  function renderNodesGrid() {
+    const grid = document.getElementById('wf-grid');
+    grid.innerHTML = state.nodes.map(n => {
+      const st = state.nodeStates[n.id] || { status: 'pending', summary: '等待运行' };
+      const checked = state.enabledSet.has(n.id);
+      const selCls = state.selectedNodeId === n.id ? 'selected' : '';
+      const toggleHtml = n.optional
+        ? `<label class="wf-toggle" title="勾选/取消这一步"><input type="checkbox" data-toggle-node="${esc(n.id)}" ${checked ? 'checked' : ''}>启用</label>`
+        : `<span style="font-size:11px;color:var(--mut)">必选</span>`;
+      return `
+        <div class="wf-node status-${esc(st.status)} ${selCls}" data-node-id="${esc(n.id)}">
+          <div>
+            <div class="wf-node-head">
+              <span class="wf-stage">${esc(n.stage)}</span>
+              ${toggleHtml}
+            </div>
+            <div class="wf-title">${esc(n.name)}</div>
+            <div class="wf-sub">${esc(n.sub || '')}</div>
+            <div class="wf-summary">${esc(st.summary || n.desc)}</div>
+          </div>
+          <div class="wf-foot">
+            <span class="lamp lamp-${esc(st.status)}">${esc(LAMP_LABEL[st.status] || st.status)}</span>
+            <span style="color:var(--mut);font-family:Consolas,monospace">${st.updatedAtMs ? `${st.updatedAtMs}ms` : ''}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    for (const card of grid.querySelectorAll('.wf-node')) {
+      card.addEventListener('click', ev => {
+        if (ev.target && ev.target.matches('input[type="checkbox"]')) return;
+        state.selectedNodeId = card.dataset.nodeId;
+        renderStudioAll();
+      });
+    }
+    for (const cb of grid.querySelectorAll('input[data-toggle-node]')) {
+      cb.addEventListener('change', () => {
+        const id = cb.dataset.toggleNode;
+        if (cb.checked) state.enabledSet.add(id);
+        else state.enabledSet.delete(id);
+        resetStatesToPreset(false);
+        renderStudioAll();
+      });
+    }
+    requestAnimationFrame(renderSvgEdges);
+  }
+
+  function renderSvgEdges() {
+    const canvas = document.getElementById('wf-canvas');
+    const svg = document.getElementById('wf-svg');
+    if (!canvas || !svg || canvas.offsetParent === null) return;
+    const cRect = canvas.getBoundingClientRect();
+    if (cRect.width < 50 || cRect.height < 50) return;
+    const baseLeft = cRect.left + canvas.clientLeft;
+    const baseTop = cRect.top + canvas.clientTop;
+
+    const rects = {};
+    for (const el of canvas.querySelectorAll('.wf-node')) {
+      const r = el.getBoundingClientRect();
+      rects[el.dataset.nodeId] = {
+        left: r.left - baseLeft + canvas.scrollLeft,
+        top: r.top - baseTop,
+        right: r.right - baseLeft + canvas.scrollLeft,
+        bottom: r.bottom - baseTop,
+        cx: r.left - baseLeft + canvas.scrollLeft + r.width / 2,
+        cy: r.top - baseTop + r.height / 2,
+      };
+    }
+
+    const w = canvas.scrollWidth;
+    const h = canvas.scrollHeight;
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+
+    const defs = `
+      <defs>
+        <marker id="arr-def" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,1 L7,4 L0,7 Z" fill="rgba(167,157,184,0.7)" /></marker>
+        <marker id="arr-cyan" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,1 L7,4 L0,7 Z" fill="#48c9b0" /></marker>
+        <marker id="arr-green" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,1 L7,4 L0,7 Z" fill="#34d399" /></marker>
+        <marker id="arr-amber" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,1 L7,4 L0,7 Z" fill="#f59e0b" /></marker>
+      </defs>
+    `;
+
+    const paths = [];
+    for (const e of state.edges) {
+      const a = rects[e.from];
+      const b = rects[e.to];
+      if (!a || !b) continue;
+      const enabled = state.enabledSet.has(e.from) && state.enabledSet.has(e.to);
+      const isAct = state.activeEdgeIds.has(e.id);
+      const isDone = state.doneEdgeIds.has(e.id);
+
+      let cls = 'edge-path';
+      let marker = 'url(#arr-def)';
+      if (!enabled) cls += ' edge-dim';
+      else if (isAct) { cls += ' edge-active'; marker = 'url(#arr-cyan)'; }
+      else if (isDone) { cls += ' edge-done'; marker = 'url(#arr-green)'; }
+      else if (e.kind === 'branch-fix') { cls += ' edge-fix'; marker = 'url(#arr-amber)'; }
+      else if (e.kind === 'branch-pass') { cls += ' edge-pass'; marker = 'url(#arr-green)'; }
+
+      let d = '';
+      let labelPos = null;
+      if (e.kind === 'branch-pass') {
+        const topY = Math.max(18, a.top - 26);
+        d = `M ${a.cx} ${a.top - 2} L ${a.cx} ${topY} L ${b.cx} ${topY} L ${b.cx} ${b.top - 4}`;
+        labelPos = { x: (a.cx + b.cx) / 2, y: topY, color: '#34d399' };
+      } else {
+        d = `M ${a.right + 2} ${a.cy} L ${b.left - 4} ${b.cy}`;
+      }
+
+      paths.push(`<path class="${cls}" d="${d}" marker-end="${marker}" />`);
+      if (labelPos && e.label && enabled) {
+        paths.push(
+          `<g transform="translate(${labelPos.x},${labelPos.y})">` +
+          `<rect x="-64" y="-10" width="128" height="20" rx="6" fill="#130f1d" stroke="${labelPos.color}" stroke-opacity="0.6" />` +
+          `<text x="0" y="4" text-anchor="middle" fill="${labelPos.color}" font-size="11" font-weight="700">${esc(e.label)}</text>` +
+          `</g>`
+        );
+      }
+    }
+    svg.innerHTML = defs + paths.join('');
+  }
+
+  function renderInspector() {
+    const el = document.getElementById('wf-inspector');
+    const n = state.nodes.find(x => x.id === state.selectedNodeId) || state.nodes[0];
+    const st = state.nodeStates[n.id] || { status: 'pending', summary: '等待运行' };
+    const art = st.artifacts || {};
+
+    let extraHtml = '';
+    if (Array.isArray(art.issues) && art.issues.length > 0) {
+      extraHtml += `
+        <div style="margin-top:10px">
+          <div style="font-size:12.5px;color:var(--gold);font-weight:700">体检发现了 ${art.issues.length} 个问题（已翻译成大白话）：</div>
+          <ul class="issue-list">
+            ${art.issues.slice(0, 8).map(i => {
+              const g = i.plain || getGlossaryItem(i.code);
+              return `
+                <li>
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px">
+                    <div><span class="badge sev-${esc(i.severity)}">${esc(i.severity === 'critical' ? '严重' : (i.severity === 'high' ? '高危' : '提醒'))}</span><strong style="color:var(--text)">${esc(g.title)}</strong> ${i.viewport ? `<span style="color:var(--cyan);font-size:11.5px">(${esc(i.viewport)})</span>` : ''}</div>
+                    <span style="font-family:Consolas,monospace;font-size:10.5px;color:var(--mut)">${esc(i.code)}</span>
+                  </div>
+                  <div style="color:var(--mut);font-size:12px">📍 <strong>现场详情：</strong>${esc(i.detail)}</div>
+                  <div style="color:#d6d0e4;font-size:11.5px;margin-top:2px">💡 <strong>什么意思：</strong>${esc(g.meaning)}</div>
+                </li>
+              `;
+            }).join('')}
+          </ul>
+        </div>
+      `;
+    }
+    if (Array.isArray(art.actions) && art.actions.length > 0) {
+      extraHtml += `
+        <div style="margin-top:10px">
+          <div style="font-size:12.5px;color:var(--green);font-weight:700">这一步帮你自动修好了 ${art.actions.length} 处代码：</div>
+          <ul class="issue-list">
+            ${art.actions.map(a => `<li><code>${esc(a.file)}</code> — ${esc(a.detail)}</li>`).join('')}
+          </ul>
+        </div>
+      `;
+    }
+    if (Array.isArray(art.viewports) && art.viewports.length > 0) {
+      extraHtml += `
+        <div style="margin-top:10px">
+          <div style="font-size:12.5px;color:var(--cyan);font-weight:700;margin-bottom:6px">模拟电脑和手机打开游戏时的真实画面：</div>
+          <div class="grid-3">
+            ${art.viewports.map(v => `
+              <div class="shot-frame">
+                ${v.screenshot ? `<img src="${esc(v.screenshot)}" alt="${esc(v.label)}">` : ''}
+                <div class="cap">${esc(v.label)} (错${v.telemetryCounts?.httpErrors ?? 0}/崩${v.telemetryCounts?.exceptions ?? 0})</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+    if (n.id === 'pack' && art.modelscope) {
+      extraHtml += `
+        <div class="grid-2" style="margin-top:10px">
+          <div class="stat-box"><div class="k">魔搭创空间纯净包</div><div class="v ok">${art.modelscope.entries} 个文件</div><div class="k">干净剔除了备份和截图垃圾</div></div>
+          <div class="stat-box"><div class="k">独立服务试跑结果</div><div class="v ${art.smoke?.ok ? 'ok' : 'bad'}">${art.smoke?.ok ? '试跑 0 报错' : '异常'}</div><div class="k">两平台 ${art.coreFilesCount} 个核心文件完全一致</div></div>
+        </div>
+      `;
+    }
+
+    el.innerHTML = `
+      <div class="row" style="justify-content:space-between;margin-bottom:6px">
+        <div style="font-size:15.5px;font-weight:800;color:var(--text)">${esc(n.name)}</div>
+        <span class="lamp lamp-${esc(st.status)}">${esc(LAMP_LABEL[st.status] || st.status)}</span>
+      </div>
+      <div class="why-box">${esc(n.why || n.desc)}</div>
+      <div class="stat-box">
+        <div class="k">本次运行结果 ${st.updatedAtMs ? `（用时 ${st.updatedAtMs} 毫秒）` : ''}</div>
+        <div style="font-size:13.5px;font-weight:700;margin-top:3px">${esc(st.summary || '尚未运行')}</div>
+        ${st.detail ? `<div style="font-size:12px;color:var(--mut);margin-top:4px">${esc(st.detail)}</div>` : ''}
+      </div>
+      ${extraHtml}
+    `;
+  }
+
+  function renderTrace() {
+    const ul = document.getElementById('wf-trace');
+    if (!state.trace.length) {
+      ul.innerHTML = '<li class="trace-item" style="cursor:default;color:var(--mut)">还没有运行记录，点上方「▶ 一键运行」看看每步发生什么。</li>';
+      return;
+    }
+    const nameMap = { inspect: '① 体检', fix: '② 修Bug', verify: '③ 复查', pack: '④ 打包' };
+    ul.innerHTML = state.trace.map((ev, idx) => `
+      <li class="trace-item" data-trace-node="${esc(ev.nodeId)}">
+        <div>
+          <span class="lamp lamp-${esc(ev.status)}" style="margin-right:6px">${esc(LAMP_LABEL[ev.status] || ev.status)}</span>
+          <strong>#${idx + 1} ${esc(nameMap[ev.nodeId] || ev.nodeId)}</strong> — ${esc(ev.title)}
+          ${ev.detail ? `<div style="font-size:11.5px;color:var(--mut);margin-top:2px">${esc(ev.detail)}</div>` : ''}
+        </div>
+        <span class="t-ms">+${ev.elapsedMs ?? 0}ms</span>
+      </li>
+    `).join('');
+    for (const item of ul.querySelectorAll('.trace-item[data-trace-node]')) {
+      item.addEventListener('click', () => {
+        state.selectedNodeId = item.dataset.traceNode;
+        renderStudioAll();
+      });
+    }
+    ul.scrollTop = ul.scrollHeight;
+  }
+
+  function renderStudioAll() {
+    renderNodesGrid();
+    renderInspector();
+    renderTrace();
+  }
+
+  function buildStaticPlaybackQueue() {
+    const run = staticData?.workflowRuns?.[state.staticTargetKey];
+    if (!run) return [];
+    return (run.trace || []).filter(ev => state.enabledSet.has(ev.nodeId) || ev.status === 'skipped');
+  }
+
+  function finishStaticPlayback() {
+    state.liveRunning = false;
+    document.getElementById('btn-wf-run').disabled = false;
+    document.getElementById('wf-progress-badge').textContent = '全部 4 步已完成';
+  }
+
+  function stepOnce() {
+    if (state.mode !== 'static') return false;
+    if (state.playbackIdx === 0 && state.trace.length > 0 && state.nodeStates.inspect?.status !== 'running') {
+      resetStatesToPreset(false);
+    }
+    if (!state.playbackQueue.length) {
+      state.playbackQueue = buildStaticPlaybackQueue();
+    }
+    if (state.playbackIdx >= state.playbackQueue.length) {
+      finishStaticPlayback();
+      return false;
+    }
+    const ev = state.playbackQueue[state.playbackIdx++];
+    applyTraceEvent(ev);
+    document.getElementById('wf-progress-badge').textContent = `逐步观看 ${state.playbackIdx}/${state.playbackQueue.length}`;
+    if (state.playbackIdx >= state.playbackQueue.length) {
+      finishStaticPlayback();
+      return false;
+    }
+    return true;
+  }
+
+  async function runWorkflowAction() {
+    if (state.liveRunning) return;
+    if (state.mode === 'static') {
+      resetStatesToPreset(false);
+      state.playbackQueue = buildStaticPlaybackQueue();
+      if (!state.playbackQueue.length) return;
+      state.liveRunning = true;
+      document.getElementById('btn-wf-run').disabled = true;
+      const delay = state.speed === 2 ? 120 : 520;
+      const tick = () => {
+        if (!state.liveRunning) return;
+        const more = stepOnce();
+        if (more) state.playbackTimer = setTimeout(tick, delay);
+      };
+      tick();
+      return;
+    }
+
+    // Live Mode via SSE
+    resetStatesToPreset(false);
+    state.liveRunning = true;
+    document.getElementById('btn-wf-run').disabled = true;
+    document.getElementById('wf-progress-badge').textContent = '正在执行本地真机检查，请稍候…';
+    renderStudioAll();
+
+    const preset = state.presets.find(p => p.id === state.presetId);
+    try {
+      const resp = await fetch('/api/workflow/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          dir: document.getElementById('live-dir').value.trim(),
+          presetId: state.presetId,
+          enabledNodes: [...state.enabledSet],
+          sandbox: document.getElementById('wf-sandbox').checked,
+          quickStaticOnly: Boolean(preset?.quickStaticOnly),
+          apiKey: document.getElementById('live-key').value.trim(),
+        }),
+      });
+      if (!resp.ok || !resp.body) {
+        const err = await resp.json().catch(() => ({ error: 'HTTP ' + resp.status }));
+        throw new Error(err.error || '请求失败');
+      }
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let buf = '';
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const blocks = buf.split('\n\n');
+        buf = blocks.pop() || '';
+        for (const blk of blocks) {
+          let eventName = 'message';
+          let dataLine = '';
+          for (const line of blk.split('\n')) {
+            if (line.startsWith('event:')) eventName = line.slice(6).trim();
+            else if (line.startsWith('data:')) dataLine += line.slice(5).trim();
+          }
+          if (!dataLine) continue;
+          const payload = JSON.parse(dataLine);
+          if (eventName === 'complete') {
+            document.getElementById('wf-progress-badge').textContent = payload.passed ? '全部通过，可以安心发布！' : '运行结束（仍有待处理项）';
+            if (payload.before && payload.after) renderCompareFromReports(payload.before, payload.after, payload);
+          } else if (eventName === 'error') {
+            document.getElementById('wf-progress-badge').textContent = '出错：' + payload.error;
+          } else {
+            applyTraceEvent(payload);
+          }
+        }
+      }
+    } catch (err) {
+      document.getElementById('wf-progress-badge').textContent = '执行失败：' + err.message;
+    } finally {
+      state.liveRunning = false;
+      document.getElementById('btn-wf-run').disabled = false;
+    }
+  }
+
+  function renderCompareFromStatic() {
+    const el = document.getElementById('pane-compare');
+    const demo = staticData?.loopDemo;
+    const tower = staticData?.towerDemo;
+    if (!demo && !tower) {
+      el.innerHTML = '<div class="card"><h2>暂无实测对比图</h2><p style="font-size:13px;color:var(--mut)">在工作台运行任意项目后会自动生成前后截图对比。</p></div>';
+      return;
+    }
+    el.innerHTML = `
+      ${demo ? `
+        <div class="card">
+          <h2>示范一：带坑靶场游戏（1 轮从 ${demo.before.counts.total} 个问题修到 ${demo.after.counts.total} 个）</h2>
+          <div class="grid-3" style="margin-bottom:12px">
+            <div class="stat-box"><div class="k">修之前查出的问题</div><div class="v bad">${demo.before.counts.total} 个</div><div class="k">含黑屏、破图、按钮叠一起、密钥泄露</div></div>
+            <div class="stat-box"><div class="k">自动修完再复查</div><div class="v ok">${demo.after.counts.total} 个</div><div class="k">1 轮迭代全部清零</div></div>
+            <div class="stat-box"><div class="k">打包后试跑验证</div><div class="v ok">${demo.packedSmoke?.ok ? '试跑 0 报错' : '未测'}</div><div class="k">魔搭 ${demo.packedZipSummary?.modelscopeEntries || 0} 文件 / GitHub ${demo.packedZipSummary?.githubEntries || 0} 文件</div></div>
+          </div>
+          <div class="grid-2">
+            <div class="shot-frame"><img src="${esc(demo.shots.beforeDesktop)}" alt="修复前桌面截图"><div class="cap">修复前 · 电脑画面（代码崩溃导致整块黑屏 + 左上角破图）</div></div>
+            <div class="shot-frame"><img src="${esc(demo.shots.afterDesktop)}" alt="修复后桌面截图"><div class="cap">修复后 · 电脑画面（星空/角色正常画出来 · 0 报错）</div></div>
+            <div class="shot-frame"><img src="${esc(demo.shots.beforePortrait)}" alt="修复前竖屏截图"><div class="cap">修复前 · 手机竖屏（两个按钮叠在了一起）</div></div>
+            <div class="shot-frame"><img src="${esc(demo.shots.afterPortrait)}" alt="修复后竖屏截图"><div class="cap">修复后 · 手机竖屏（两个按钮自动居中并排）</div></div>
+          </div>
+        </div>
+      ` : ''}
+      ${tower ? `
+        <div class="card">
+          <h2>示范二：《这个怪楼有点高 · 最终版（烬塔觉醒）》三端实测</h2>
+          <div class="grid-3" style="margin-bottom:12px">
+            <div class="stat-box"><div class="k">检查游戏文件数</div><div class="v ok">${tower.scannedFiles}</div><div class="k">原文件夹一个字都没改</div></div>
+            <div class="stat-box"><div class="k">三端试玩体检结果</div><div class="v ${tower.passed ? 'ok' : 'bad'}">${tower.passed ? '0 问题通过' : '发现问题'}</div><div class="k">严重 ${tower.counts.critical} · 高危 ${tower.counts.high}</div></div>
+            <div class="stat-box"><div class="k">试玩尺寸</div><div class="v ok">${tower.viewports.length} 端</div><div class="k">电脑 + 手机竖屏 + 手机横屏</div></div>
+          </div>
+          <div class="grid-3">
+            <div class="shot-frame"><img src="${esc(tower.shots.desktop)}" alt="怪楼桌面截图"><div class="cap">电脑横屏 1280×720</div></div>
+            <div class="shot-frame"><img src="${esc(tower.shots.portrait)}" alt="怪楼竖屏截图"><div class="cap">手机竖屏 390×844</div></div>
+            <div class="shot-frame"><img src="${esc(tower.shots.landscape)}" alt="怪楼横屏截图"><div class="cap">手机横屏 844×390</div></div>
+          </div>
+        </div>
+      ` : ''}
+    `;
+  }
+
+  function renderCompareFromReports(before, after, wf) {
+    const el = document.getElementById('pane-compare');
+    const shots = after?.viewports || before?.viewports || [];
+    el.innerHTML = `
+      <div class="card">
+        <h2>本次实时运行前后对比（${esc(wf.sourceDir)}）</h2>
+        <div class="grid-3" style="margin-bottom:12px">
+          <div class="stat-box"><div class="k">修之前</div><div class="v ${before.counts.total ? 'bad' : 'ok'}">${before.counts.total} 个问题</div></div>
+          <div class="stat-box"><div class="k">修之后</div><div class="v ${after.counts.total ? 'bad' : 'ok'}">${after.counts.total} 个问题</div></div>
+          <div class="stat-box"><div class="k">总体结论</div><div class="v ${wf.passed ? 'ok' : 'bad'}">${wf.passed ? '通过' : '待处理'}</div></div>
+        </div>
+        <div class="grid-3">
+          ${shots.map(v => `<div class="shot-frame"><img src="${esc(v.screenshot)}" alt="${esc(v.label)}"><div class="cap">${esc(v.label)}</div></div>`).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  // Main Tabs
+  for (const b of document.querySelectorAll('.tab-btn')) {
+    b.addEventListener('click', () => {
+      for (const x of document.querySelectorAll('.tab-btn')) x.classList.toggle('active', x === b);
+      for (const p of document.querySelectorAll('.pane')) p.classList.add('hidden');
+      document.getElementById('pane-' + b.dataset.tab).classList.remove('hidden');
+      if (b.dataset.tab === 'studio') requestAnimationFrame(renderSvgEdges);
+    });
+  }
+
+  // Right Sub-tabs (Trace / Glossary)
+  for (const b of document.querySelectorAll('.sub-tab-btn')) {
+    b.addEventListener('click', () => {
+      for (const x of document.querySelectorAll('.sub-tab-btn')) x.classList.toggle('active', x === b);
+      document.getElementById('right-pane-trace').classList.toggle('hidden', b.dataset.rightTab !== 'trace');
+      document.getElementById('right-pane-glossary').classList.toggle('hidden', b.dataset.rightTab !== 'glossary');
+    });
+  }
+
+  // Controls
+  document.getElementById('btn-wf-run').addEventListener('click', runWorkflowAction);
+  document.getElementById('btn-wf-step').addEventListener('click', () => { if (state.mode === 'static') stepOnce(); });
+  document.getElementById('btn-wf-reset').addEventListener('click', () => { resetStatesToPreset(false); renderStudioAll(); });
+  document.getElementById('btn-wf-speed').addEventListener('click', () => {
+    state.speed = state.speed === 1 ? 2 : 1;
+    document.getElementById('btn-wf-speed').textContent = `⚡ ${state.speed}x 速`;
+  });
+  document.getElementById('btn-wf-export').addEventListener('click', () => {
+    const preset = state.presets.find(p => p.id === state.presetId);
+    const cfg = {
+      presetId: state.presetId,
+      sandbox: document.getElementById('wf-sandbox')?.checked ?? true,
+      quickStaticOnly: Boolean(preset?.quickStaticOnly),
+      maxRounds: 3,
+      enabledNodes: [...state.enabledSet],
+    };
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(cfg, null, 2)], { type: 'application/json;charset=utf-8' }));
+    a.download = 'gameforge-workflow.json';
+    a.click();
+  });
+
+  // Offline Micro-Pipeline
+  const sampleText = `<!-- 示例：AI 写出的典型缺陷片段 -->
+<script src="game.js"><\/script>
+<script>
+const API_KEY = "sk-demo-leak-1234567890abcdef";
+const URL_TEST = "http://127.0.0.1:8080/api";
+const accent = state.config.theme.accent;
+<\/script>`;
+  const offIn = document.getElementById('off-input');
+  const offOut = document.getElementById('off-output');
+  const offRep = document.getElementById('off-report');
+  offIn.value = sampleText;
+
+  function setOffSteps(count) {
+    document.querySelectorAll('.off-step').forEach((s, idx) => s.classList.toggle('done', idx < count));
+  }
+  setOffSteps(1);
+
+  document.getElementById('btn-load-sample').addEventListener('click', () => {
+    offIn.value = sampleText;
+    setOffSteps(1);
+  });
+  document.getElementById('btn-run-offline').addEventListener('click', () => {
+    setOffSteps(2);
+    let txt = offIn.value;
+    const found = [];
+    txt = txt.replace(/(["'`])(sk-[a-zA-Z0-9_-]{12,}|ms-[a-zA-Z0-9_-]{12,})\1/g, (_, q, tok) => {
+      found.push({ sev: 'high', title: '私密密钥泄露风险', msg: `已移除硬编码密钥 (${tok.slice(0, 8)}...)，改用浏览器 localStorage 安全读取` });
+      return `localStorage.getItem('gameforge_api_key') || ''`;
+    });
+    txt = txt.replace(/(["'`])(https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?)([^"'`]*)\1/g, (_, q, host) => {
+      found.push({ sev: 'medium', title: '本机测试网址写死', msg: `已删掉你电脑私有的测试地址 (${host})，防止发布后别人连不上` });
+      return `''`;
+    });
+    txt = txt.replace(/(<(?:script|link)\b[^>]*\b(?:src|href)=["'])([^"'?:#]+\.(?:js|mjs|css))(["'][^>]*>)/gi, (_, a, f, b) => {
+      found.push({ sev: 'low', title: '缺少版本号易留旧缓存', msg: `已给本地文件 ${f} 加上 ?v=release，保证玩家能收到新版` });
+      return `${a}${f}?v=release${b}`;
+    });
+    txt = txt.replace(/\bstate\.config\.theme\.accent\b/g, () => {
+      found.push({ sev: 'critical', title: '深层属性空值崩溃隐患', msg: '已加上可选链 ?. 与保底颜色，防止读取 undefined 导致游戏黑屏' });
+      return '(state?.config?.theme?.accent ?? "#f59e0b")';
+    });
+    offOut.value = txt;
+    offRep.innerHTML = found.length
+      ? `<ul class="issue-list">${found.map(f => `<li><span class="badge sev-${f.sev}">${esc(f.title)}</span>${esc(f.msg)}</li>`).join('')}</ul>`
+      : '<p style="color:var(--green);font-size:13px">✅ 这段代码很干净，没查出常见低级坑！</p>';
+    setOffSteps(4);
+  });
+
+  function downloadText(filename, content) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([content], { type: 'text/plain;charset=utf-8' }));
+    a.download = filename;
+    a.click();
+  }
+  document.getElementById('btn-dl-fixed').addEventListener('click', () => downloadText('fixed-snippet.txt', offOut.value || offIn.value));
+  document.getElementById('btn-dl-ms').addEventListener('click', () => downloadText('ms_deploy.json', JSON.stringify({
+    $schema: 'https://modelscope.cn/api/v1/studios/deploy_schema.json',
+    sdk_type: 'static',
+    resource_configuration: 'platform/2v-cpu-16g-mem',
+  }, null, 2)));
+
+  window.addEventListener('resize', () => renderSvgEdges());
+
+  async function init() {
+    if (staticData) {
+      state.mode = 'static';
+      state.nodes = staticData.workflowNodes || DEFAULT_NODES;
+      state.edges = staticData.workflowEdges || DEFAULT_EDGES;
+      state.presets = staticData.workflowPresets || DEFAULT_PRESETS;
+      state.glossary = staticData.issueGlossary || DEFAULT_GLOSSARY;
+      badge.textContent = '在线体验模式（魔搭创空间可部署）';
+      document.getElementById('wf-static-controls').classList.remove('hidden');
+      const sel = document.getElementById('wf-static-target');
+      sel.addEventListener('change', () => {
+        state.staticTargetKey = sel.value;
+        selectPreset(sel.value === 'tower' ? 'audit-only' : 'full-self-heal', true);
+      });
+      renderGlossary();
+      selectPreset('full-self-heal', true);
+      renderCompareFromStatic();
+      return;
+    }
+
+    try {
+      const r = await fetch('/api/state');
+      if (!r.ok) throw new Error('no backend');
+      const st = await r.json();
+      state.mode = 'live';
+      state.nodes = st.workflowNodes || DEFAULT_NODES;
+      state.edges = st.workflowEdges || DEFAULT_EDGES;
+      state.presets = st.workflowPresets || DEFAULT_PRESETS;
+      state.glossary = st.issueGlossary || DEFAULT_GLOSSARY;
+      badge.textContent = '本地实时工作台（真机浏览器已就绪）';
+      document.getElementById('wf-live-controls').classList.remove('hidden');
+      document.getElementById('adv-live-dir-wrap').classList.remove('hidden');
+      document.getElementById('adv-live-key-wrap').classList.remove('hidden');
+
+      const sel = document.getElementById('live-preset');
+      const dirInp = document.getElementById('live-dir');
+      for (const p of st.presets) {
+        const o = document.createElement('option');
+        o.value = p.dir; o.textContent = p.name;
+        sel.append(o);
+      }
+      if (st.presets[0]) dirInp.value = st.presets[0].dir;
+      sel.addEventListener('change', () => {
+        dirInp.value = sel.value;
+        if (sel.value.endsWith('game')) selectPreset('audit-only', false);
+        else selectPreset('full-self-heal', false);
+      });
+      renderGlossary();
+      selectPreset('full-self-heal', false);
+      renderCompareFromStatic();
+    } catch {
+      state.mode = 'static';
+      badge.textContent = '离线演示模式';
+      renderGlossary();
+      selectPreset('full-self-heal', false);
+      renderCompareFromStatic();
+    }
+  }
+  init();
+})();
+</script>
+</body>
+</html>

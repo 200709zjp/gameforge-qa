@@ -1,0 +1,35 @@
+{
+  "version": "2.0.0",
+  "presets": [
+    {
+      "id": "full-self-heal",
+      "name": "一键全自动（体检→修Bug→复查→打包）",
+      "badge": "推荐",
+      "description": "先备份沙箱并模拟电脑/手机试玩，查出问题自动修复，复查确认 0 问题后再清理打包并试跑确认能玩。",
+      "sandbox": true,
+      "maxRounds": 3,
+      "quickStaticOnly": false,
+      "enabledNodes": ["inspect", "fix", "verify", "pack"]
+    },
+    {
+      "id": "audit-only",
+      "name": "只做体检（绝不改代码）",
+      "badge": "只读体检",
+      "description": "只模拟电脑和手机试玩一遍游戏并输出截图与大白话问题报告，不改任何一行代码，适合测成品。",
+      "sandbox": false,
+      "maxRounds": 1,
+      "quickStaticOnly": false,
+      "enabledNodes": ["inspect"]
+    },
+    {
+      "id": "release-pack",
+      "name": "快速安全检查并打包",
+      "badge": "快速打包",
+      "description": "快速扫一遍代码里的密钥泄漏和版本号问题，剔除备份垃圾后直接打好魔搭和 GitHub 两个发布包并试跑。",
+      "sandbox": false,
+      "maxRounds": 1,
+      "quickStaticOnly": true,
+      "enabledNodes": ["inspect", "pack"]
+    }
+  ]
+}

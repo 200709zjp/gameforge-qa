@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>像素竞技场 · AI 原型靶场</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <!-- BUG 1: 错误的资源路径，真实文件名是 assets/badge.svg，将触发真实 404 -->
+    <img id="hud-icon" src="assets/hud-badge.svg" alt="徽章" width="28" height="28">
+    <span class="title">像素竞技场 · Demo 靶场</span>
+    <span id="score">得分: 0</span>
+  </header>
+  <main class="stage-wrap">
+    <canvas id="stage" width="640" height="360"></canvas>
+  </main>
+  <div class="hud-controls" id="controls">
+    <button id="btn-fire" type="button">发射脉冲</button>
+    <button id="btn-dash" type="button">疾风闪避</button>
+  </div>
+  <script src="game.js"></script>
+</body>
+</html>

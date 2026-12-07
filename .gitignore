@@ -1,0 +1,4 @@
+node_modules/
+.gameforge-*
+*.log
+.DS_Store
